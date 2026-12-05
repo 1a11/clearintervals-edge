@@ -291,7 +291,9 @@ func forward(ctx context.Context, store *config.Store, q *buffer.Queue, m *ident
 		if e := m.Prepare(time.Now()); e != nil {
 			return e
 		}
-		mismatches, x := m.CheckBindings(rosterBindings(c.Bindings))
+		// The licence is a snapshot at issuance; cloud descriptors can be added
+		// later and are authorized by the cloud, not by this static roster.
+		mismatches, x := checkStaticBindings(m, store)
 		if x != nil {
 			return x
 		}

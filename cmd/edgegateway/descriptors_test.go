@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/1a11/clearintervals-edge/internal/config"
+	"github.com/1a11/clearintervals-edge/internal/identity"
 	"github.com/1a11/clearintervals-edge/internal/uplink"
 )
 
@@ -15,6 +16,32 @@ import (
 type fakeDescriptors struct {
 	items []uplink.Descriptor
 	calls int
+}
+
+func TestRosterCheckExcludesCloudDescriptors(t *testing.T) {
+	dir := t.TempDir()
+	store := config.New(&config.Config{})
+	manager := &identity.Manager{Trust: identity.License{GatewayID: "gateway", StreamBindings: []identity.StreamBinding{{ID: "old"}}}}
+	source := &fakeDescriptors{items: []uplink.Descriptor{{ID: "new", StreamKey: strings.Repeat("k", 43), SourceID: "source", Kind: "series", Selector: map[string]string{"__name__": "rpm"}}}}
+	if err := syncDescriptors(context.Background(), source, store, "gateway", 1, dir, "https://ingest.example"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkStaticBindings(manager, store); err != nil {
+		t.Fatalf("cloud descriptor rejected: %v", err)
+	}
+	// Restart restores the same descriptor from the cache before the forward loop.
+	restarted := config.New(&config.Config{})
+	restarted.SyncDescriptors(loadDescriptorCache(filepath.Join(dir, descriptorCache)))
+	if _, err := checkStaticBindings(manager, restarted); err != nil {
+		t.Fatalf("cached descriptor rejected: %v", err)
+	}
+	// An explicit local override remains subject to the roster check.
+	if err := restarted.Reload(&config.Config{Bindings: []config.Binding{{ID: "new"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkStaticBindings(manager, restarted); err == nil {
+		t.Fatal("unauthorized static binding accepted")
+	}
 }
 
 func (f *fakeDescriptors) Descriptors(context.Context, string, uint64) ([]uplink.Descriptor, error) {
