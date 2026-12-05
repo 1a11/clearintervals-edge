@@ -140,6 +140,11 @@ func (d *diagnostics) degraded() string {
 	return strings.Join(parts, ",")
 }
 
+// checkStaticBindings excludes cloud descriptors from the licence snapshot check.
+func checkStaticBindings(m *identity.Manager, store *config.Store) ([]identity.RosterMismatch, error) {
+	return m.CheckBindings(rosterBindings(store.StaticBindings()))
+}
+
 // rosterBindings narrows configured bindings to what the licence roster checks.
 func rosterBindings(list []config.Binding) []identity.Binding {
 	v := make([]identity.Binding, len(list))

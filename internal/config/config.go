@@ -380,6 +380,13 @@ func New(c *Config) *Store {
 }
 func (s *Store) Get() *Config { return s.current.Load() }
 
+// StaticBindings returns the file bindings, excluding cloud descriptors.
+func (s *Store) StaticBindings() []Binding {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return append([]Binding(nil), s.static...)
+}
+
 // DescriptorsSynced reports whether stream bindings are known: either from the
 // configuration file at startup or from a completed cloud descriptor sync.
 // Remote write answers 503 while it is false, so a first batch is not dropped
